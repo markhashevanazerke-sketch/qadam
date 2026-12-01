@@ -62,7 +62,10 @@ func ensure_service() -> void:
 		if result!=HTTPRequest.RESULT_SUCCESS and (process_id<0 or not OS.is_process_running(process_id)):
 			var python:=preload("res://runtime_paths.gd").python()
 			if not FileAccess.file_exists(python):feedback.emit("Дауыс моделі орнатылмаған. Мәтінмен сөйлесуге болады.");return
-			process_id=OS.create_process(python,[preload("res://runtime_paths.gd").root_dir().path_join("voice/server.py")])
+			# Pass the port explicitly so the service can never bind somewhere
+			# the game does not expect (default drift breaks the health probe).
+			var args:Array=[preload("res://runtime_paths.gd").root_dir().path_join("voice/server.py"),"--port","18765"]
+			process_id=OS.create_process(python,args)
 		# Keep probing in the background: the model load can take longer than a
 		# single retry while the player is not inside a modal.
 		get_tree().create_timer(2).timeout.connect(ensure_service)
