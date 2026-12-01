@@ -520,7 +520,7 @@ func send_message() -> void:
 		if message is Dictionary and message.get("role","") in ["user","assistant"]:packet.append({"role":message.role,"content":str(message.get("content","")).left(2000)})
 	packet.append({"role":"user","content":words})
 	request_serial+=1;var serial:=request_serial
-	request=HTTPRequest.new();request.timeout=8;request.body_size_limit=131072;add_child(request)
+	request=HTTPRequest.new();request.timeout=20;request.body_size_limit=131072;add_child(request)
 	request.request_completed.connect(_reply.bind(serial,active_id,words))
 	# The text field stays editable while the reply is in flight: the player
 	# can always keep writing even if the LLM is slow or down.

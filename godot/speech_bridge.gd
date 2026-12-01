@@ -33,6 +33,8 @@ var pending_record:=false
 var last_voice_check:=0.0
 var voice_peak_rms:=0.0
 var voice_quiet_since:=0.0
+var mic_level:=0.0
+var _mic_level_emit:=0.0
 
 func _ready() -> void:
 	game=get_parent();speaker=AudioStreamPlayer.new();add_child(speaker)
@@ -144,7 +146,7 @@ func _start_recording() -> void:
 		recorder=AudioEffectRecord.new();recorder.format=AudioStreamWAV.FORMAT_16_BITS;AudioServer.add_bus_effect(bus,recorder)
 		mic=AudioStreamPlayer.new();mic.stream=AudioStreamMicrophone.new();mic.bus="NazerkeMicrophone";add_child(mic)
 	recorder.set_recording_active(true);mic.play();recording=true;started_at=Time.get_ticks_msec()/1000.0
-	last_voice_check=0.0;voice_peak_rms=0.0;voice_quiet_since=0.0
+	last_voice_check=0.0;voice_peak_rms=0.0;voice_quiet_since=0.0;mic_level=0.0
 	feedback.emit("Тыңдап тұрмын… Сөйлесіп болсаңыз — сәл үнсіз қалыңыз, мен өзім аяқтаймын.");changed.emit()
 
 func finish_recording() -> void:
@@ -232,6 +234,7 @@ func _process(_delta:float) -> void:
 				sum+=s*s;count+=1;i+=8
 			if count>0:
 				var rms:=sqrt(sum/count)
+				mic_level=rms
 				if rms>voice_peak_rms:voice_peak_rms=rms
 				# Adaptive: quiet means 20% below the speaker's own peak level.
 				var quiet_threshold:=maxf(25.0,voice_peak_rms*0.2)
@@ -239,6 +242,17 @@ func _process(_delta:float) -> void:
 				elif voice_quiet_since<=0.0:voice_quiet_since=now
 	# Auto-stop right after the speaker pauses — no waiting for a button.
 	if voice_peak_rms>=25.0 and voice_quiet_since>0.0 and now-voice_quiet_since>1.15:finish_recording()
+	# Live input level in the status line: lets the player (and we) see whether
+	# the microphone is actually receiving a signal, not just "listening".
+	if now-_mic_level_emit>=0.33:
+		_mic_level_emit=now
+		var db:=_db_from_rms(mic_level)
+		var meter:=""
+		for _i in 10:meter+=("█" if db>=-50+_i*3 else "░")
+		feedback.emit("Микрофон %s %d дБ · сөйлесіңіз"%[meter,int(db)])
+
+func _db_from_rms(rms:float) -> float:
+	return 20.0*log(maxf(rms,1.0))
 
 func _exit_tree() -> void:
 	if is_instance_valid(mic):mic.stop()
